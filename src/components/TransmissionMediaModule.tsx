@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   DataSourceMode,
+  FlowId,
   LinkConfiguration,
   MediaId,
   WifiChannelConfig,
@@ -14,7 +15,11 @@ interface TransmissionMediaModuleProps {
   onSelectMedia: (media: MediaId) => void;
   config: LinkConfiguration;
   onUpdateConfig: (next: LinkConfiguration) => void;
-  onSyncTrafficAcrossAll: () => void;
+  onUpdateFlowPacketCount: (flowId: FlowId, packetCount: number) => void;
+  onUpdateSharedTrafficParam: (
+    field: 'packetSizeBytes' | 'simulationDurationSec',
+    value: number
+  ) => void;
   dataSourceMode: DataSourceMode;
 }
 
@@ -35,27 +40,31 @@ export const TransmissionMediaModule: React.FC<TransmissionMediaModuleProps> = (
   onSelectMedia,
   config,
   onUpdateConfig,
-  onSyncTrafficAcrossAll,
+  onUpdateFlowPacketCount,
+  onUpdateSharedTrafficParam,
   dataSourceMode,
 }) => {
-  const handleNumberChange = (
-    field: 'packetCount' | 'packetSizeBytes' | 'bandwidthMbps' | 'propagationDelayMs' | 'simulationDurationSec',
+  const handleChannelNumberChange = (
+    field: 'bandwidthMbps' | 'propagationDelayMs',
     rawValue: string
   ) => {
     const parsed = Number(rawValue);
     if (!Number.isFinite(parsed)) return;
-    const minMap: Record<typeof field, number> = {
-      packetCount: 1,
-      packetSizeBytes: 64,
-      bandwidthMbps: 0.5,
-      propagationDelayMs: 0.01,
-      simulationDurationSec: 0.5,
-    };
-    const clamped = Math.max(minMap[field], parsed);
+    const minVal = field === 'bandwidthMbps' ? 0.5 : 0.01;
     onUpdateConfig({
       ...config,
-      [field]: clamped,
+      [field]: Math.max(minVal, parsed),
     });
+  };
+
+  const handleSharedNumberChange = (
+    field: 'packetSizeBytes' | 'simulationDurationSec',
+    rawValue: string
+  ) => {
+    const parsed = Number(rawValue);
+    if (!Number.isFinite(parsed)) return;
+    const minVal = field === 'packetSizeBytes' ? 64 : 0.5;
+    onUpdateSharedTrafficParam(field, Math.max(minVal, parsed));
   };
 
   const updateWifi = <K extends keyof LinkConfiguration['wifiSettings']>(
@@ -74,13 +83,10 @@ export const TransmissionMediaModule: React.FC<TransmissionMediaModuleProps> = (
   const isImportedLocked = dataSourceMode === 'imported';
 
   const inputClass =
-    'w-full rounded-lg border border-cyan-500/25 bg-slate-950/80 px-3 py-2 text-sm font-mono-tabular text-slate-100 disabled:bg-slate-900/50 disabled:text-slate-500 disabled:border-slate-800 focus:outline-none focus:border-cyan-400 focus:shadow-[0_0_14px_rgba(34,211,238,0.22)] transition-all';
+    'w-full rounded-lg border border-white/16 bg-white/[0.055] backdrop-blur-md px-3 py-2 text-sm font-mono-tabular text-slate-100 disabled:bg-white/[0.025] disabled:text-slate-500 disabled:border-white/10 focus:outline-none focus:border-cyan-300 focus:shadow-[0_0_14px_rgba(34,211,238,0.22)] transition-all';
 
   return (
-    <section
-      id="module-media"
-      className="glass-panel rounded-2xl p-6"
-    >
+    <section id="module-media" className="glass-panel rounded-2xl p-6">
       <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2 pb-4 border-b border-[var(--border-hairline)]">
         <div>
           <p className="text-xs font-medium text-cyan-300/80">
@@ -90,15 +96,9 @@ export const TransmissionMediaModule: React.FC<TransmissionMediaModuleProps> = (
             Transmission Media
           </h2>
         </div>
-        {!isImportedLocked && (
-          <button
-            type="button"
-            onClick={onSyncTrafficAcrossAll}
-            className="text-xs font-medium text-cyan-300 hover:text-cyan-200 hover:underline whitespace-nowrap shrink-0 self-start sm:self-auto"
-          >
-            Sync packet count, size & duration to all 3 models
-          </button>
-        )}
+        <span className="text-xs text-cyan-300/90">
+          3-Flow traffic configuration stays synchronized across all 3 transmission media
+        </span>
       </div>
 
       {/* Three Selectable Media Options */}
@@ -117,10 +117,10 @@ export const TransmissionMediaModule: React.FC<TransmissionMediaModuleProps> = (
               role="radio"
               aria-checked={isSelected}
               onClick={() => onSelectMedia(id)}
-              className={`text-left rounded-xl border p-4 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400 ${
+              className={`text-left rounded-xl border p-4 backdrop-blur-md transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400 ${
                 isSelected
-                  ? 'border-cyan-400/75 bg-cyan-950/35 shadow-[0_0_24px_rgba(34,211,238,0.18)]'
-                  : 'border-slate-700/70 bg-slate-950/45 hover:border-cyan-400/40 hover:bg-slate-900/70'
+                  ? 'border-cyan-300/60 bg-cyan-400/12 shadow-[0_0_24px_rgba(34,211,238,0.18),inset_0_1px_0_rgba(255,255,255,0.2)]'
+                  : 'border-white/14 bg-white/[0.045] hover:border-white/30 hover:bg-white/[0.08]'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -148,31 +148,56 @@ export const TransmissionMediaModule: React.FC<TransmissionMediaModuleProps> = (
       </div>
 
       {isImportedLocked && (
-        <div className="mt-4 rounded-xl border border-cyan-500/35 bg-cyan-950/35 px-4 py-3 text-xs text-cyan-200">
-          Viewing imported NS-3 simulation parameters. Metric values remain locked to the imported file so actual measurements are never altered. Switch to Demo Mode or Reset to modify simulation parameters interactively.
+        <div className="mt-4 rounded-xl border border-cyan-300/35 bg-cyan-400/10 backdrop-blur-md px-4 py-3 text-xs text-cyan-100">
+          Viewing parameters from imported NS-3 simulation results. Metric values remain locked to preserve measurement integrity. Click <strong>Clear Results</strong> or <strong>Reset</strong> in the toolbar to configure and export a new NS-3 simulation script.
         </div>
       )}
 
-      {/* Link & Traffic Configuration Controls */}
-      <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <label className="block">
-          <span className="block text-xs font-medium text-slate-300 mb-1.5">
-            Packet Count (pkts)
-          </span>
-          <input
-            type="number"
-            min={1}
-            step={100}
-            disabled={isImportedLocked}
-            value={config.packetCount}
-            onChange={(e) => handleNumberChange('packetCount', e.target.value)}
-            className={inputClass}
-          />
-        </label>
+      {dataSourceMode === 'demo' && (
+        <div className="mt-4 rounded-xl border border-amber-300/35 bg-amber-400/10 backdrop-blur-md px-4 py-3 text-xs text-amber-100">
+          <strong>DEMO DATA – ILLUSTRATIVE ONLY:</strong> Demonstration preview uses 1024-byte packets and 10 s measurement duration with illustrative delivery rates. Your actual NS-3 configuration parameters below remain untouched and editable.
+        </div>
+      )}
 
+      {/* Shared 3-Flow Packet Counts */}
+      <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {config.flows.map((flow) => (
+          <label key={flow.id} className="block">
+            <span className="block text-xs font-medium text-slate-300 mb-1.5">
+              {flow.label}: N{flow.sourceNodeIndex} → N{flow.destNodeIndex} (pkts)
+            </span>
+            <input
+              type="number"
+              min={1}
+              step={500}
+              disabled={isImportedLocked}
+              value={flow.packetCount}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                if (Number.isFinite(v)) {
+                  onUpdateFlowPacketCount(flow.id, Math.max(1, Math.round(v)));
+                }
+              }}
+              className={inputClass}
+            />
+          </label>
+        ))}
+
+        <div className="block">
+          <span className="block text-xs font-medium text-slate-300 mb-1.5">
+            Total Offered Packets
+          </span>
+          <div className="w-full rounded-lg border border-white/15 bg-white/[0.045] backdrop-blur-md px-3 py-2 text-sm font-mono-tabular text-cyan-200 font-semibold">
+            {config.packetCount.toLocaleString()} pkts
+          </div>
+        </div>
+      </div>
+
+      {/* Link & Traffic Parameters */}
+      <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <label className="block">
           <span className="block text-xs font-medium text-slate-300 mb-1.5">
-            Packet Size (bytes)
+            Packet Size (bytes, shared)
           </span>
           <input
             type="number"
@@ -181,7 +206,7 @@ export const TransmissionMediaModule: React.FC<TransmissionMediaModuleProps> = (
             step={64}
             disabled={isImportedLocked}
             value={config.packetSizeBytes}
-            onChange={(e) => handleNumberChange('packetSizeBytes', e.target.value)}
+            onChange={(e) => handleSharedNumberChange('packetSizeBytes', e.target.value)}
             className={inputClass}
           />
         </label>
@@ -196,7 +221,7 @@ export const TransmissionMediaModule: React.FC<TransmissionMediaModuleProps> = (
             step={5}
             disabled={isImportedLocked}
             value={config.bandwidthMbps}
-            onChange={(e) => handleNumberChange('bandwidthMbps', e.target.value)}
+            onChange={(e) => handleChannelNumberChange('bandwidthMbps', e.target.value)}
             className={inputClass}
           />
         </label>
@@ -211,14 +236,14 @@ export const TransmissionMediaModule: React.FC<TransmissionMediaModuleProps> = (
             step={0.1}
             disabled={isImportedLocked}
             value={config.propagationDelayMs}
-            onChange={(e) => handleNumberChange('propagationDelayMs', e.target.value)}
+            onChange={(e) => handleChannelNumberChange('propagationDelayMs', e.target.value)}
             className={inputClass}
           />
         </label>
 
         <label className="block">
           <span className="block text-xs font-medium text-slate-300 mb-1.5">
-            Simulation Duration (s)
+            Simulation Duration (s, shared)
           </span>
           <input
             type="number"
@@ -226,7 +251,7 @@ export const TransmissionMediaModule: React.FC<TransmissionMediaModuleProps> = (
             step={1}
             disabled={isImportedLocked}
             value={config.simulationDurationSec}
-            onChange={(e) => handleNumberChange('simulationDurationSec', e.target.value)}
+            onChange={(e) => handleSharedNumberChange('simulationDurationSec', e.target.value)}
             className={inputClass}
           />
         </label>
@@ -240,8 +265,8 @@ export const TransmissionMediaModule: React.FC<TransmissionMediaModuleProps> = (
           </h3>
           <span className="text-xs text-slate-400">
             {selectedMedia === 'wifi'
-              ? 'Active for Wireless (Wi-Fi) link'
-              : 'Select Wireless (Wi-Fi) above to apply these parameters'}
+              ? 'Active for Wireless (Wi-Fi) 4-node network'
+              : 'Select Wireless (Wi-Fi) above to edit Wi-Fi parameters'}
           </span>
         </div>
 
@@ -272,7 +297,7 @@ export const TransmissionMediaModule: React.FC<TransmissionMediaModuleProps> = (
               disabled={isImportedLocked}
               value={config.wifiSettings.channelConfig}
               onChange={(e) => updateWifi('channelConfig', e.target.value as WifiChannelConfig)}
-              className="w-full rounded-lg border border-cyan-500/25 bg-slate-950/80 px-3 py-2 text-sm text-slate-100 disabled:bg-slate-900/50 disabled:text-slate-500 focus:outline-none focus:border-cyan-400 focus:shadow-[0_0_14px_rgba(34,211,238,0.22)] transition-all"
+              className="w-full rounded-lg border border-white/16 bg-white/[0.055] backdrop-blur-md px-3 py-2 text-sm text-slate-100 disabled:bg-white/[0.025] disabled:text-slate-500 focus:outline-none focus:border-cyan-300 focus:shadow-[0_0_14px_rgba(34,211,238,0.22)] transition-all"
             >
               {WIFI_CHANNELS.map((ch) => (
                 <option key={ch} value={ch} className="bg-slate-950 text-slate-100">
@@ -302,7 +327,7 @@ export const TransmissionMediaModule: React.FC<TransmissionMediaModuleProps> = (
 
           <label className="block">
             <span className="block text-xs font-medium text-slate-300 mb-1.5">
-              Distance (m)
+              Node Spacing (m)
             </span>
             <input
               type="number"
@@ -339,7 +364,7 @@ export const TransmissionMediaModule: React.FC<TransmissionMediaModuleProps> = (
               />
             </label>
             <div className="flex flex-col justify-end">
-              <label className="flex items-center gap-2 rounded-lg border border-cyan-500/25 bg-slate-950/80 px-2.5 py-2 cursor-pointer select-none hover:border-cyan-400/50 transition-colors">
+              <label className="flex items-center gap-2 rounded-lg border border-white/16 bg-white/[0.055] backdrop-blur-md px-2.5 py-2 cursor-pointer select-none hover:border-cyan-300/50 transition-colors">
                 <input
                   type="checkbox"
                   disabled={isImportedLocked}

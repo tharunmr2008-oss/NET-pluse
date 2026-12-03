@@ -2,6 +2,8 @@ export type MediaId = 'csma' | 'p2p' | 'wifi';
 
 export type DataSourceMode = 'empty' | 'demo' | 'imported';
 
+export type FlowId = 'flow1' | 'flow2' | 'flow3';
+
 export type WifiStandard = '802.11a' | '802.11b' | '802.11g' | '802.11n' | '802.11ac' | '802.11ax';
 
 export type WifiChannelConfig =
@@ -23,13 +25,37 @@ export interface WifiSettings {
   rtsCtsEnabled: boolean;
 }
 
+export interface TrafficFlowConfig {
+  id: FlowId;
+  label: string;
+  sourceNodeIndex: number;
+  destNodeIndex: number;
+  sourceNodeName: string;
+  destNodeName: string;
+  sourceIp: string;
+  destIp: string;
+  packetCount: number;
+}
+
 export interface LinkConfiguration {
+  flows: [TrafficFlowConfig, TrafficFlowConfig, TrafficFlowConfig];
   packetCount: number;
   packetSizeBytes: number;
   bandwidthMbps: number;
   propagationDelayMs: number;
   simulationDurationSec: number;
   wifiSettings: WifiSettings;
+}
+
+export interface RawFlowRecord {
+  flowId: FlowId;
+  sourceNodeIndex: number;
+  destNodeIndex: number;
+  transmittedPackets: number;
+  receivedPackets: number;
+  receivedBytes?: number;
+  averageDelayMs: number;
+  measurementDurationSec?: number;
 }
 
 export interface RawSimulationRecord {
@@ -39,7 +65,25 @@ export interface RawSimulationRecord {
   receivedBytes?: number;
   averageDelayMs: number;
   measurementDurationSec: number;
+  flows: RawFlowRecord[];
   config: LinkConfiguration;
+}
+
+export interface CalculatedFlowMetrics {
+  flowId: FlowId;
+  label: string;
+  sourceNodeName: string;
+  destNodeName: string;
+  sourceIp: string;
+  destIp: string;
+  transmittedPackets: number;
+  receivedPackets: number;
+  lostPackets: number;
+  receivedBytes: number;
+  averageDelayMs: number;
+  packetLossPercent: number;
+  throughputMbps: number;
+  measurementDurationSec: number;
 }
 
 export interface CalculatedPerformanceMetrics {
@@ -55,8 +99,9 @@ export interface CalculatedPerformanceMetrics {
   packetLossPercent: number;
   throughputMbps: number;
   measurementDurationSec: number;
+  flows: CalculatedFlowMetrics[];
   config: LinkConfiguration;
-  dataSource: Exclude<DataSourceMode, 'empty'>;
+  dataSource: 'demo' | 'imported';
 }
 
 export interface MediaMetadata {
@@ -86,4 +131,5 @@ export interface ImportValidationResult {
   warnings: string[];
   fileName: string;
   format: 'csv' | 'json';
+  isDemoData?: boolean;
 }

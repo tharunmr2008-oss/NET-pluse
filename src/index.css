@@ -1,27 +1,27 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #040712;
-  --bg-surface: rgba(11, 18, 41, 0.72);
+  --bg-canvas: #030712;
+  --bg-surface: rgba(255, 255, 255, 0.065);
   --bg-surface-solid: #0b1229;
-  --bg-subtle: rgba(15, 23, 42, 0.85);
-  --border-hairline: rgba(56, 189, 248, 0.16);
-  --border-strong: rgba(56, 189, 248, 0.34);
-  --text-primary: #f1f5f9;
-  --text-secondary: #cbd5e1;
+  --bg-subtle: rgba(255, 255, 255, 0.045);
+  --border-hairline: rgba(255, 255, 255, 0.14);
+  --border-strong: rgba(165, 243, 252, 0.34);
+  --text-primary: #f8fafc;
+  --text-secondary: #dbeafe;
   --text-muted: #94a3b8;
-  --accent-primary: #06b6d4;
-  --accent-primary-hover: #22d3ee;
-  --accent-violet: #8b5cf6;
+  --accent-primary: #22d3ee;
+  --accent-primary-hover: #67e8f9;
+  --accent-violet: #a78bfa;
   --color-csma: #f59e0b;
   --color-p2p: #22d3ee;
   --color-wifi: #a78bfa;
-  --color-warning-bg: rgba(120, 53, 15, 0.32);
-  --color-warning-border: rgba(245, 158, 11, 0.42);
-  --color-warning-text: #fcd34d;
-  --color-success-bg: rgba(6, 78, 59, 0.34);
-  --color-success-border: rgba(52, 211, 153, 0.42);
-  --color-success-text: #6ee7b7;
+  --color-warning-bg: rgba(217, 119, 6, 0.16);
+  --color-warning-border: rgba(251, 191, 36, 0.38);
+  --color-warning-text: #fde68a;
+  --color-success-bg: rgba(16, 185, 129, 0.14);
+  --color-success-border: rgba(52, 211, 153, 0.38);
+  --color-success-text: #a7f3d0;
 }
 
 @layer base {
@@ -35,6 +35,12 @@
 
   body {
     background-color: var(--bg-canvas);
+    background-image:
+      radial-gradient(ellipse 85% 60% at 14% 8%, rgba(56, 189, 248, 0.18) 0%, transparent 62%),
+      radial-gradient(ellipse 75% 55% at 86% 18%, rgba(139, 92, 246, 0.18) 0%, transparent 60%),
+      radial-gradient(ellipse 70% 55% at 52% 92%, rgba(37, 99, 235, 0.18) 0%, transparent 64%),
+      linear-gradient(165deg, #030712 0%, #071026 48%, #040917 100%);
+    background-attachment: fixed;
     color: var(--text-primary);
     overflow-x: hidden;
   }
@@ -53,40 +59,112 @@
   font-variant-numeric: tabular-nums;
 }
 
-.glass-panel {
-  background: linear-gradient(155deg, rgba(10, 17, 40, 0.58) 0%, rgba(5, 9, 24, 0.54) 100%);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(56, 189, 248, 0.24);
-  box-shadow:
-    0 12px 40px -16px rgba(2, 6, 23, 0.78),
-    0 0 28px -10px rgba(34, 211, 238, 0.22);
+/* Full-bleed atmospheric glass backdrop stage */
+.glass-backdrop-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 90% 85% at 50% 40%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 90% 85% at 50% 40%, #000 35%, transparent 100%);
 }
 
+@keyframes glass-orb-float {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0px) scale(1);
+  }
+  50% {
+    transform: translate3d(24px, -18px, 0px) scale(1.06);
+  }
+}
+
+.animate-glass-orb {
+  animation: glass-orb-float 16s ease-in-out infinite;
+}
+
+.animate-glass-orb-reverse {
+  animation: glass-orb-float 20s ease-in-out infinite reverse;
+}
+
+/* Sticky Frosted Navigation Bar */
+.glass-header {
+  background: linear-gradient(
+    180deg,
+    rgba(15, 23, 42, 0.52) 0%,
+    rgba(9, 14, 30, 0.44) 100%
+  );
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 8px 32px -12px rgba(0, 0, 0, 0.55),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* Primary Frosted Liquid-Glass Container */
+.glass-panel {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.09) 0%,
+    rgba(186, 230, 253, 0.045) 36%,
+    rgba(15, 23, 42, 0.34) 100%
+  );
+  backdrop-filter: blur(24px) saturate(165%);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 24px 60px -22px rgba(0, 0, 0, 0.72),
+    0 0 36px -14px rgba(56, 189, 248, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* Nested Smoked-Glass Subpanel */
 .glass-subpanel {
-  background: rgba(5, 10, 26, 0.56);
-  border: 1px solid rgba(56, 189, 248, 0.18);
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.065) 0%,
+    rgba(15, 23, 42, 0.36) 100%
+  );
+  backdrop-filter: blur(16px) saturate(145%);
+  -webkit-backdrop-filter: blur(16px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow:
+    0 10px 28px -16px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+/* Frosted Glass Input / Pill Surface */
+.glass-input {
+  background: rgba(255, 255, 255, 0.055);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 .heading-gradient {
-  background: linear-gradient(95deg, #f8fafc 0%, #67e8f9 52%, #c4b5fd 100%);
+  background: linear-gradient(95deg, #ffffff 0%, #bae6fd 48%, #ddd6fe 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
 .glow-btn-primary {
-  background: linear-gradient(135deg, #0891b2 0%, #2563eb 100%);
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.85) 0%, rgba(59, 130, 246, 0.88) 100%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(186, 230, 253, 0.35);
   box-shadow:
-    0 0 20px rgba(6, 182, 212, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    0 8px 24px -6px rgba(14, 165, 233, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.36);
   transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease, filter 180ms ease;
 }
 
 .glow-btn-primary:hover {
   box-shadow:
-    0 0 26px rgba(34, 211, 238, 0.52),
-    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    0 10px 28px -4px rgba(56, 189, 248, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.48);
   filter: brightness(1.08);
 }
 
@@ -137,7 +215,9 @@
     scroll-behavior: auto;
   }
   .animate-packet-p2p,
-  .animate-packet-csma {
+  .animate-packet-csma,
+  .animate-glass-orb,
+  .animate-glass-orb-reverse {
     animation: none;
   }
 }

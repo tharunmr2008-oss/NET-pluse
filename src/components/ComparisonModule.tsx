@@ -15,7 +15,12 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { CalculatedPerformanceMetrics, DataSourceMode, MediaId } from '../types/network';
+import {
+  CalculatedPerformanceMetrics,
+  DataSourceMode,
+  FlowId,
+  MediaId,
+} from '../types/network';
 import { MEDIA_METADATA, MEDIA_ORDER, getBestPerformers } from '../utils/calculations';
 
 interface ComparisonModuleProps {
@@ -26,6 +31,7 @@ interface ComparisonModuleProps {
 }
 
 type ChartType = 'bar' | 'line';
+type ComparisonScope = 'overall' | FlowId;
 
 interface ChartDatum {
   mediaId: MediaId;
@@ -42,6 +48,13 @@ interface ChartDatum {
   color: string;
 }
 
+const SCOPE_OPTIONS: Array<{ id: ComparisonScope; label: string }> = [
+  { id: 'overall', label: 'Overall Network' },
+  { id: 'flow1', label: 'Flow 1 (N0→N1)' },
+  { id: 'flow2', label: 'Flow 2 (N1→N2)' },
+  { id: 'flow3', label: 'Flow 3 (N2→N3)' },
+];
+
 export const ComparisonModule: React.FC<ComparisonModuleProps> = ({
   metricsMap,
   dataSourceMode,
@@ -49,28 +62,59 @@ export const ComparisonModule: React.FC<ComparisonModuleProps> = ({
   onSelectMedia,
 }) => {
   const [chartType, setChartType] = useState<ChartType>('bar');
+  const [scope, setScope] = useState<ComparisonScope>('overall');
 
   const availableRows = MEDIA_ORDER
     .map((id) => metricsMap[id])
     .filter((item): item is CalculatedPerformanceMetrics => Boolean(item));
 
-  const chartData: ChartDatum[] = availableRows.map((m) => ({
-    mediaId: m.mediaId,
-    name: `${m.mediaLabel} (${m.linkModelLabel})`,
-    shortName: m.mediaLabel,
-    ns3ChannelClass: m.ns3ChannelClass,
-    transmittedPackets: m.transmittedPackets,
-    receivedPackets: m.receivedPackets,
-    lostPackets: m.lostPackets,
-    bandwidthMbps: m.config.bandwidthMbps,
-    delayMs: Number(m.averageDelayMs.toFixed(3)),
-    lossPct: Number(m.packetLossPercent.toFixed(2)),
-    throughputMbps: Number(m.throughputMbps.toFixed(3)),
-    color: MEDIA_METADATA[m.mediaId].accentHex,
-  }));
+  const hasPerFlowStats = availableRows.some((r) => r.flows.length > 0);
+  const effectiveScope: ComparisonScope = hasPerFlowStats ? scope : 'overall';
+
+  const chartData: ChartDatum[] = availableRows
+    .map((m) => {
+      if (effectiveScope !== 'overall') {
+        const flow = m.flows.find((f) => f.flowId === effectiveScope);
+        if (flow) {
+          return {
+            mediaId: m.mediaId,
+            name: `${m.mediaLabel} (${m.linkModelLabel}) · ${flow.label}`,
+            shortName: m.mediaLabel,
+            ns3ChannelClass: m.ns3ChannelClass,
+            transmittedPackets: flow.transmittedPackets,
+            receivedPackets: flow.receivedPackets,
+            lostPackets: flow.lostPackets,
+            bandwidthMbps: m.config.bandwidthMbps,
+            delayMs: Number(flow.averageDelayMs.toFixed(3)),
+            lossPct: Number(flow.packetLossPercent.toFixed(2)),
+            throughputMbps: Number(flow.throughputMbps.toFixed(3)),
+            color: MEDIA_METADATA[m.mediaId].accentHex,
+          };
+        }
+      }
+
+      return {
+        mediaId: m.mediaId,
+        name: `${m.mediaLabel} (${m.linkModelLabel})`,
+        shortName: m.mediaLabel,
+        ns3ChannelClass: m.ns3ChannelClass,
+        transmittedPackets: m.transmittedPackets,
+        receivedPackets: m.receivedPackets,
+        lostPackets: m.lostPackets,
+        bandwidthMbps: m.config.bandwidthMbps,
+        delayMs: Number(m.averageDelayMs.toFixed(3)),
+        lossPct: Number(m.packetLossPercent.toFixed(2)),
+        throughputMbps: Number(m.throughputMbps.toFixed(3)),
+        color: MEDIA_METADATA[m.mediaId].accentHex,
+      };
+    });
 
   const bestPerformers = getBestPerformers(metricsMap);
   const selectedMeta = MEDIA_METADATA[selectedMedia];
+  const scopeTitleSuffix =
+    effectiveScope === 'overall'
+      ? 'Overall Network'
+      : SCOPE_OPTIONS.find((o) => o.id === effectiveScope)?.label ?? 'Overall Network';
 
   const renderMetricChart = (
     title: string,
@@ -102,7 +146,9 @@ export const ComparisonModule: React.FC<ComparisonModuleProps> = ({
       <div className="glass-subpanel rounded-xl p-5 border border-cyan-500/25 shadow-[0_0_24px_rgba(6,182,212,0.08)]">
         <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
           <div>
-            <h3 className="text-base font-semibold text-slate-100">{title}</h3>
+            <h3 className="text-base font-semibold text-slate-100">
+              {title} · {scopeTitleSuffix}
+            </h3>
             <p className="text-xs text-slate-400 mt-0.5">
               X: Transmission Medium · Y: {unit} · Mean:{' '}
               <span className="font-mono-tabular text-slate-200">
@@ -163,7 +209,7 @@ export const ComparisonModule: React.FC<ComparisonModuleProps> = ({
                     if (!active || !payload || !payload.length) return null;
                     const item = payload[0].payload as ChartDatum;
                     return (
-                      <div className="rounded-xl border border-cyan-400/45 bg-[#060b1d]/95 p-3 text-xs shadow-[0_0_24px_rgba(6,182,212,0.25)]">
+                      <div className="rounded-xl border border-white/20 bg-slate-950/75 backdrop-blur-xl p-3 text-xs shadow-[0_12px_32px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.2)]">
                         <p className="font-semibold text-cyan-200">{item.name}</p>
                         <p className="font-mono-tabular text-[11px] text-slate-400 mt-0.5">
                           {item.ns3ChannelClass} · {item.bandwidthMbps} Mbps link
@@ -277,7 +323,7 @@ export const ComparisonModule: React.FC<ComparisonModuleProps> = ({
                     if (!active || !payload || !payload.length) return null;
                     const item = payload[0].payload as ChartDatum;
                     return (
-                      <div className="rounded-xl border border-cyan-400/45 bg-[#060b1d]/95 p-3 text-xs shadow-[0_0_24px_rgba(6,182,212,0.25)]">
+                      <div className="rounded-xl border border-white/20 bg-slate-950/75 backdrop-blur-xl p-3 text-xs shadow-[0_12px_32px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.2)]">
                         <p className="font-semibold text-cyan-200">{item.name}</p>
                         <p className="font-mono-tabular text-[11px] text-slate-400 mt-0.5">
                           {item.ns3ChannelClass} · {item.bandwidthMbps} Mbps link
@@ -374,7 +420,7 @@ export const ComparisonModule: React.FC<ComparisonModuleProps> = ({
           </ResponsiveContainer>
         </div>
 
-        {/* Detailed Exact-Value Breakdown Strip */}
+        {/* Exact-Value Breakdown Strip */}
         <div className="mt-3 pt-3 border-t border-slate-800/80 grid grid-cols-3 gap-2 text-center">
           {chartData.map((item) => {
             const isSelected = item.mediaId === selectedMedia;
@@ -386,8 +432,8 @@ export const ComparisonModule: React.FC<ComparisonModuleProps> = ({
                 onClick={() => onSelectMedia(item.mediaId)}
                 className={`rounded-lg px-2 py-2 border transition-all ${
                   isSelected
-                    ? 'border-cyan-400/60 bg-cyan-950/35'
-                    : 'border-slate-800/80 bg-slate-950/40 hover:border-cyan-500/35'
+                    ? 'border-cyan-300/55 bg-cyan-400/14'
+                    : 'border-white/12 bg-white/[0.04] hover:border-white/30 hover:bg-white/[0.08]'
                 }`}
               >
                 <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-300">
@@ -412,36 +458,55 @@ export const ComparisonModule: React.FC<ComparisonModuleProps> = ({
   };
 
   return (
-    <section
-      id="module-comparison"
-      className="glass-panel rounded-2xl p-6"
-    >
+    <section id="module-comparison" className="glass-panel rounded-2xl p-6">
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-4 border-b border-[var(--border-hairline)]">
         <div>
           <p className="text-xs font-medium text-cyan-300/80">
-            Module 4 · Cross-Model Evaluation
+            Module 4 · Cross-Model Evaluation (4 Nodes · 3 Flows)
           </p>
           <h2 className="text-xl font-semibold tracking-tight mt-0.5 heading-gradient">
             Result Comparison
           </h2>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4">
-          {dataSourceMode !== 'empty' && (
-            <span
-              className={`text-xs font-semibold ${
-                dataSourceMode === 'demo' ? 'text-amber-300' : 'text-emerald-300'
-              }`}
-            >
-              {dataSourceMode === 'demo'
-                ? 'ILLUSTRATIVE DATA – NOT ACTUAL NS-3 RESULTS'
-                : 'IMPORTED NS-3 SIMULATION DATA'}
+        <div className="flex flex-wrap items-center gap-3">
+          {dataSourceMode === 'demo' && (
+            <span className="rounded-md border border-amber-400/45 bg-amber-950/45 px-2.5 py-1 text-xs font-semibold text-amber-200">
+              DEMO DATA – ILLUSTRATIVE ONLY
             </span>
+          )}
+          {dataSourceMode === 'imported' && (
+            <span className="rounded-md border border-emerald-400/45 bg-emerald-950/45 px-2.5 py-1 text-xs font-semibold text-emerald-300">
+              ACTUAL NS-3 DATA
+            </span>
+          )}
+
+          {hasPerFlowStats && (
+            <div
+              className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl glass-input"
+              role="group"
+              aria-label="Flow Scope Selector"
+            >
+              {SCOPE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setScope(opt.id)}
+                  className={`px-2.5 py-1.5 text-xs font-medium rounded-lg transition-all whitespace-nowrap shrink-0 ${
+                    effectiveScope === opt.id
+                      ? 'bg-sky-400/20 text-cyan-100 border border-cyan-300/50'
+                      : 'text-slate-300 hover:text-white border border-transparent'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           )}
 
           {/* Clear Bar Graph / Line Graph Selector */}
           <div
-            className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-950/90 border border-cyan-500/25"
+            className="inline-flex items-center gap-1 p-1 rounded-xl glass-input"
             role="group"
             aria-label="Chart Type Selector"
           >
@@ -451,8 +516,8 @@ export const ComparisonModule: React.FC<ComparisonModuleProps> = ({
               aria-pressed={chartType === 'bar'}
               className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg transition-all whitespace-nowrap shrink-0 ${
                 chartType === 'bar'
-                  ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/50 shadow-[0_0_14px_rgba(34,211,238,0.22)]'
-                  : 'text-slate-400 hover:text-slate-100 border border-transparent'
+                  ? 'bg-cyan-400/20 text-cyan-100 border border-cyan-300/50 shadow-[0_0_14px_rgba(34,211,238,0.22)]'
+                  : 'text-slate-300 hover:text-white border border-transparent'
               }`}
             >
               <BarChart3 className="h-3.5 w-3.5" />
@@ -464,8 +529,8 @@ export const ComparisonModule: React.FC<ComparisonModuleProps> = ({
               aria-pressed={chartType === 'line'}
               className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg transition-all whitespace-nowrap shrink-0 ${
                 chartType === 'line'
-                  ? 'bg-violet-500/25 text-violet-200 border border-violet-400/55 shadow-[0_0_14px_rgba(167,139,250,0.25)]'
-                  : 'text-slate-400 hover:text-slate-100 border border-transparent'
+                  ? 'bg-violet-400/22 text-violet-100 border border-violet-300/50 shadow-[0_0_14px_rgba(167,139,250,0.25)]'
+                  : 'text-slate-300 hover:text-white border border-transparent'
               }`}
             >
               <LineChartIcon className="h-3.5 w-3.5" />
@@ -477,15 +542,41 @@ export const ComparisonModule: React.FC<ComparisonModuleProps> = ({
 
       {availableRows.length === 0 ? (
         <div className="py-12 text-center">
-          <p className="text-sm font-medium text-slate-100">
-            Comparison charts and tables will appear once data is loaded.
+          <p className="text-base font-semibold text-amber-300">
+            No Simulation Results Available
+          </p>
+          <p className="text-xs text-slate-300 mt-1.5 max-w-xl mx-auto leading-relaxed">
+            Graphs and comparison tables never plot raw packet-count inputs or zero placeholders. Import actual NS-3 CSV/JSON output or click <strong>Load Demo Data</strong> to preview delay, packet loss, and throughput comparisons.
+          </p>
+        </div>
+      ) : chartData.length === 0 ? (
+        <div className="py-12 text-center">
+          <p className="text-base font-semibold text-amber-300">
+            No Simulation Results Available for {scopeTitleSuffix}
           </p>
           <p className="text-xs text-slate-400 mt-1">
-            Use Demo Mode for illustrative sample data or import an NS-3 CSV/JSON result file.
+            The imported file did not include measurements for {scopeTitleSuffix}.
           </p>
         </div>
       ) : (
         <>
+          {/* Media Coverage Strip (highlights any missing transmission media honestly) */}
+          {availableRows.length < 3 && (
+            <div className="mt-4 rounded-xl border border-amber-400/35 bg-amber-950/30 px-4 py-2.5 text-xs text-amber-200 flex flex-wrap items-center gap-3">
+              <span className="font-semibold">Media Status:</span>
+              {MEDIA_ORDER.map((id) => {
+                const loaded = Boolean(metricsMap[id]);
+                return (
+                  <span
+                    key={id}
+                    className={loaded ? 'text-emerald-300 font-medium' : 'text-amber-300'}
+                  >
+                    {MEDIA_METADATA[id].name}: {loaded ? 'Results Loaded' : 'No Simulation Results Available'}
+                  </span>
+                );
+              })}
+            </div>
+          )}
           {/* Metric-Wise Best Performer Identification */}
           <div className="mt-5 grid grid-cols-1 md:grid-cols-3 gap-4">
             {bestPerformers.map((entry) => (
@@ -541,11 +632,14 @@ export const ComparisonModule: React.FC<ComparisonModuleProps> = ({
             )}
           </div>
 
-          {/* Comparison Table */}
+          {/* Overall Comparison Table */}
           <div className="mt-6 overflow-x-auto glass-subpanel rounded-xl border border-cyan-500/20">
+            <div className="px-4 py-3 border-b border-cyan-500/20 text-xs font-semibold text-cyan-200">
+              Overall Network Performance Comparison (All 3 Flows Combined)
+            </div>
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-950/80 border-b border-cyan-500/20 text-xs font-medium text-cyan-200/90">
+                <tr className="bg-white/[0.05] border-b border-white/14 text-xs font-medium text-cyan-100">
                   <th className="py-3.5 px-4">Transmission Media</th>
                   <th className="py-3.5 px-4">NS-3 Link Model</th>
                   <th className="py-3.5 px-4 text-right">Transmitted</th>
@@ -556,7 +650,7 @@ export const ComparisonModule: React.FC<ComparisonModuleProps> = ({
                   <th className="py-3.5 px-4 text-right">Throughput (Mbps)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/80 text-sm">
+              <tbody className="divide-y divide-white/10 text-sm">
                 {availableRows.map((row) => {
                   const isFocused = row.mediaId === selectedMedia;
                   return (
@@ -564,9 +658,7 @@ export const ComparisonModule: React.FC<ComparisonModuleProps> = ({
                       key={row.mediaId}
                       onClick={() => onSelectMedia(row.mediaId)}
                       className={`cursor-pointer transition-colors ${
-                        isFocused
-                          ? 'bg-cyan-950/40'
-                          : 'hover:bg-slate-900/60'
+                        isFocused ? 'bg-cyan-400/12' : 'hover:bg-white/[0.05]'
                       }`}
                     >
                       <td className="py-3.5 px-4 font-medium text-slate-100 whitespace-nowrap">
@@ -599,6 +691,71 @@ export const ComparisonModule: React.FC<ComparisonModuleProps> = ({
               </tbody>
             </table>
           </div>
+
+          {/* Individual Flow Breakdown Table */}
+          {hasPerFlowStats && (
+            <div className="mt-5 overflow-x-auto glass-subpanel rounded-xl border border-cyan-500/20">
+              <div className="px-4 py-3 border-b border-cyan-500/20 text-xs font-semibold text-cyan-200">
+                Individual Flow Statistics Across Transmission Media (Flow 1 · Flow 2 · Flow 3)
+              </div>
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-white/[0.05] border-b border-white/14 text-xs font-medium text-cyan-100">
+                    <th className="py-3 px-4">Media</th>
+                    <th className="py-3 px-4">Flow</th>
+                    <th className="py-3 px-4">Path</th>
+                    <th className="py-3 px-4 text-right">Tx</th>
+                    <th className="py-3 px-4 text-right">Rx</th>
+                    <th className="py-3 px-4 text-right">Lost</th>
+                    <th className="py-3 px-4 text-right">Avg Delay (ms)</th>
+                    <th className="py-3 px-4 text-right">Loss (%)</th>
+                    <th className="py-3 px-4 text-right">Throughput (Mbps)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/10 text-xs">
+                  {availableRows.flatMap((row) =>
+                    row.flows.map((flow) => (
+                      <tr
+                        key={`${row.mediaId}-${flow.flowId}`}
+                        onClick={() => onSelectMedia(row.mediaId)}
+                        className={`cursor-pointer transition-colors ${
+                          row.mediaId === selectedMedia ? 'bg-cyan-400/12' : 'hover:bg-white/[0.05]'
+                        }`}
+                      >
+                        <td className="py-2.5 px-4 font-medium text-slate-100 whitespace-nowrap">
+                          {row.mediaLabel}
+                        </td>
+                        <td className="py-2.5 px-4 font-semibold text-cyan-300 whitespace-nowrap">
+                          {flow.label}
+                        </td>
+                        <td className="py-2.5 px-4 font-mono-tabular text-slate-300 whitespace-nowrap">
+                          {flow.sourceIp} → {flow.destIp}
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-mono-tabular text-slate-200">
+                          {flow.transmittedPackets.toLocaleString()}
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-mono-tabular text-slate-200">
+                          {flow.receivedPackets.toLocaleString()}
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-mono-tabular text-amber-300">
+                          {flow.lostPackets.toLocaleString()}
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-mono-tabular text-cyan-200">
+                          {flow.averageDelayMs.toFixed(3)}
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-mono-tabular text-violet-200">
+                          {flow.packetLossPercent.toFixed(2)}%
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-mono-tabular font-semibold text-white">
+                          {flow.throughputMbps.toFixed(3)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
         </>
       )}
     </section>

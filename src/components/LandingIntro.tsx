@@ -60,7 +60,6 @@ export const LandingIntro: React.FC<LandingIntroProps> = ({
   const [progress, setProgress] = useState(0);
   const [exiting, setExiting] = useState(false);
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
-  const [pulseCount, setPulseCount] = useState(0);
 
   useEffect(() => {
     const startTime = performance.now();
@@ -94,7 +93,6 @@ export const LandingIntro: React.FC<LandingIntroProps> = ({
 
   const handleCardSelect = (id: MediaId) => {
     onSelectPreviewMedia(id);
-    setPulseCount((c) => c + 1);
   };
 
   const renderIcon = (icon: 'cpu' | 'zap' | 'radio', className: string) => {
@@ -109,18 +107,11 @@ export const LandingIntro: React.FC<LandingIntroProps> = ({
     <div
       onMouseMove={handleMouseMove}
       onMouseLeave={() => setTilt({ rx: 0, ry: 0 })}
-      onClick={() => setPulseCount((c) => c + 1)}
-      className={`fixed inset-0 z-20 flex items-center justify-center bg-[#040712] px-4 sm:px-6 transition-opacity duration-300 ${
+      className={`fixed inset-0 z-20 flex items-center justify-center bg-transparent px-4 sm:px-6 transition-opacity duration-300 ${
         exiting ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >
-      {/* Ambient Radial Lighting */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-        <div className="absolute top-1/4 left-1/4 h-96 w-96 rounded-full bg-cyan-500/15 blur-[140px]" />
-        <div className="absolute bottom-1/4 right-1/4 h-96 w-96 rounded-full bg-blue-600/15 blur-[140px]" />
-      </div>
-
-      {/* Interactive 3D-tilted Glass Centerpiece */}
+      {/* Interactive 3D-tilted Frosted Glass Centerpiece */}
       <div
         onClick={(e) => e.stopPropagation()}
         style={{
@@ -129,8 +120,8 @@ export const LandingIntro: React.FC<LandingIntroProps> = ({
         }}
         className="relative w-full max-w-4xl glass-panel rounded-3xl p-7 sm:p-10 text-center"
       >
-        <div className="inline-flex items-center gap-2 text-xs font-medium tracking-wide text-cyan-300">
-          <Network className="h-4 w-4 text-cyan-400" />
+        <div className="inline-flex items-center gap-2 text-xs font-medium tracking-wide text-cyan-200">
+          <Network className="h-4 w-4 text-cyan-300" />
           <span>NetPulse · NS-3 Link Performance Platform</span>
         </div>
 
@@ -141,8 +132,8 @@ export const LandingIntro: React.FC<LandingIntroProps> = ({
           Impact of Transmission Media on Delay, Loss and Throughput
         </p>
 
-        <p className="mt-2 text-xs sm:text-sm text-slate-300 max-w-2xl mx-auto">
-          Move your cursor to steer the particle field, click anywhere to trigger a kinetic pulse burst{pulseCount > 0 ? ` (${pulseCount} bursts)` : ''}, or select a link model below.
+        <p className="mt-2 text-xs sm:text-sm text-slate-200/85 max-w-2xl mx-auto">
+          Select a transmission medium below to pre-configure your 4-node NS-3 link comparison workspace.
         </p>
 
         {/* Interactive Link Model Selector Cards */}
@@ -154,10 +145,10 @@ export const LandingIntro: React.FC<LandingIntroProps> = ({
                 key={card.id}
                 type="button"
                 onClick={() => handleCardSelect(card.id)}
-                className={`rounded-2xl border p-4 transition-all ${
+                className={`rounded-2xl border p-4 backdrop-blur-md transition-all ${
                   isSelected
                     ? card.borderActive
-                    : 'border-cyan-500/20 bg-slate-950/55 hover:border-cyan-400/55 hover:bg-slate-900/65'
+                    : 'border-white/15 bg-white/[0.045] hover:border-white/35 hover:bg-white/[0.08]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -166,10 +157,10 @@ export const LandingIntro: React.FC<LandingIntroProps> = ({
                   </span>
                   {renderIcon(card.icon, `h-4 w-4 ${card.glowStyle}`)}
                 </div>
-                <p className="mt-1 font-mono-tabular text-xs text-cyan-200/80">
+                <p className="mt-1 font-mono-tabular text-xs text-cyan-200/85">
                   {card.channel}
                 </p>
-                <p className="mt-2 text-xs text-slate-300 leading-relaxed">
+                <p className="mt-2 text-xs text-slate-200/85 leading-relaxed">
                   {card.characteristic}
                 </p>
               </button>
@@ -178,19 +169,19 @@ export const LandingIntro: React.FC<LandingIntroProps> = ({
         </div>
 
         {/* Strict 4-Second Auto-Launch Progress Bar */}
-        <div className="mt-7 pt-4 border-t border-cyan-500/20">
-          <div className="flex items-center justify-between text-xs text-slate-300 mb-2">
+        <div className="mt-7 pt-4 border-t border-white/15">
+          <div className="flex items-center justify-between text-xs text-slate-200 mb-2">
             <span className="inline-flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5 text-cyan-300" />
               Opening NetPulse workspace in {remainingSeconds.toFixed(1)}s
             </span>
-            <span className="font-mono-tabular text-cyan-300">
+            <span className="font-mono-tabular text-cyan-200">
               {Math.round(progress)}%
             </span>
           </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800/90">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-white/10 border border-white/10">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-blue-500 to-violet-500 transition-[width] duration-75"
+              className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-sky-400 to-violet-400 transition-[width] duration-75"
               style={{ width: `${progress}%` }}
             />
           </div>
